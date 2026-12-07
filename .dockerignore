@@ -1,0 +1,12 @@
+.git
+.venv
+.env
+.env.*
+*.xlsx
+*.xls
+*.zip
+**/__pycache__
+**/*.pyc
+logs
+data/private
+data/prepared

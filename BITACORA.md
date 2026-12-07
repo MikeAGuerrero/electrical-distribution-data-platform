@@ -91,3 +91,25 @@ Cuatro partidas reciben costo imputado a partir de referencia de SKU, y seis cos
 `uv lock --offline` resolvió el proyecto sin dependencias externas en Python 3.13.5. `python scripts/prepare.py --mode fixture`, `python scripts/verify_sources.py --mode fixture`, `python scripts/prepare.py --mode private --catalog ... --sales ...` y `python scripts/verify_sources.py --mode private` terminaron con PASS. Se comprobaron hashes, llaves, siete sucursales, fotografías completas, fechas, cantidades enteras, signos de importe/costo, ecuación de utilidad y una reentrega idéntica. No se ha ejecutado una carga incremental real de Kafka ni creado Gold; estas pruebas solo certifican las fuentes de entrada.
 
 **Commit sugerido:** `feat: prepare reproducible source datasets and project skeleton` (pendiente de ejecución por el estudiante). Próximo paso: infraestructura Docker y DDL, tomando los contratos de entrada como base.
+
+## Paso 2 — Infraestructura Docker y esquema físico
+
+**Estado:** archivos preparados; verificación de ejecución pendiente en WSL. No se modifica ni se recarga el Paso 1. Docker y red PyPI no están disponibles en el entorno que genera este paquete, por lo que se comprobó estructura estática pero no se ejecutó el DDL ni se obtuvo un lock nuevo. El estudiante debe correr `uv lock` y `uv sync --locked`, levantar servicios y ejecutar ambas verificaciones. Registrar resultados reales cuando se obtengan.
+
+**Decisiones:** PostgreSQL 18 conserva el mismo motor que Spotify; su volumen se monta en `/var/lib/postgresql` (convención de la imagen 18). Kafka 4.0.0 usa KRaft, un broker/controlador y una partición; no hace falta ZooKeeper. `kafka-init` crea el tópico de forma idempotente. Listener interno `kafka:29092` y externo `localhost:19092`: el broker anuncia una dirección alcanzable por cada tipo de cliente. PostgreSQL interno `postgres:5432`, host `127.0.0.1:55432`. Puertos de host distintos del ejercicio Spotify para reducir conflictos. Healthchecks esperan disponibilidad real, no solo que el proceso exista. Volúmenes nombrados preservan datos entre reinicios. Los scripts de bootstrap SQL solo se ejecutan cuando el volumen está vacío, no son migraciones recurrentes.
+
+**Python:** psycopg (adaptador PostgreSQL), confluent-kafka (cliente de producer/consumer), Streamlit (entrega). `uv.lock` se regenera al cambiar dependencias y se versiona. El Dockerfile usa uv dentro de Python 3.12, instala con el lock y excluye originales y derivados privados del contexto mediante `.dockerignore`. Todavía no hay runner ni dashboard en Compose. La configuración `.env` se excluye de Git. Se deja DATA_MODE=fixture por defecto; no mezclar modos sobre los mismos volúmenes.
+
+**Diseño:** 14 tablas, 3 Bronze, 3 Silver, 5 Gold y 3 Control. Bronze conserva identidad de transporte por tópico/partición/offset e identidad de archivo por hash/fila. Silver usa llave de negocio para evitar duplicados. Gold usa dimensiones compartidas; la clave sustituta de producto no cambia cuando se corrige descripción/marca. Las FK protegen integridad; CHECK valida dominios y coherencia financiera; UNIQUE previene doble venta por folio/SKU. La cantidad neta y el valor de inventario son columnas generadas, por lo que no se escriben manualmente. El uso de NUMERIC evita errores de precisión monetaria. Las fechas desconocidas permanecen NULL. El departamento histórico permanece en fotografías. Control contiene progreso, ejecución y rechazos; los logs del pipeline se implementarán después. Ver `docs/warehouse_schema.md` para los nombres exactos y las reglas de carga.
+
+**Pruebas esenciales:** `docker compose config --quiet`, healthchecks de PostgreSQL/Kafka, existencia de 14 tablas con PK y tópico con una partición (`verify_infrastructure.sh`), acceso desde Python con psycopg y confluent-kafka e import de Streamlit (`verify_connections.py`). No constituyen aún las cinco pruebas de calidad de datos exigidas: se desarrollarán con la transformación.
+
+### Paso 2 - Corrección del arranque de Kafka
+
+- Incidencia: el contenedor de Kafka terminaba con exit code 1.
+- Corrección: utilizar /var/lib/kafka/data como directorio
+  de almacenamiento persistente de Kafka.
+- Justificación: la imagen oficial prepara ese directorio
+  con permisos de escritura para appuser.
+- Se ajustaron los permisos del volumen existente.
+- No se modificó PostgreSQL ni se eliminaron volúmenes.

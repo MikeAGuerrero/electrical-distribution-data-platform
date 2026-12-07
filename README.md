@@ -1,6 +1,6 @@
 # Plataforma de inteligencia operacional
 
-Proyecto académico de Ingeniería de Datos. PostgreSQL, Kafka y Streamlit serán implementados en los pasos siguientes. El presente paso prepara fuentes, no levanta servicios.
+Proyecto académico de Ingeniería de Datos. PostgreSQL y Kafka constituyen la infraestructura del Paso 2; Streamlit se incorporará en el Paso 5.
 
 ## Paso 1 — ejecución desde la raíz (WSL)
 
@@ -22,3 +22,24 @@ Los modos **no deben mezclarse**. `data/fixtures/` es un escenario 100 % sintét
 Archivos de cada escenario: `products.csv`, `branches.csv`, `inventory_initial.csv`, `sales_initial.jsonl`, `inventory_demo.csv`, `sales_demo.jsonl`, `manifest.json`. El manifiesto contiene conteos y SHA-256. El modo privado agrega `preparation_issues.jsonl` con filas de origen y razones. Las fotos demo incluyen un cambio de departamento por sucursal; el lote demo contiene 14 eventos nuevos y una reentrega idéntica. Las fechas son de simulación, no del sistema actual. La preparación es determinista para los mismos archivos y versión del script.
 
 Documentación: [RFC](RFC.md), [Bitácora](BITACORA.md), [contratos](docs/data_contracts.md).
+
+## Paso 2 — infraestructura (WSL)
+
+Superponer el paquete de Paso 2 al repositorio, sin borrar los archivos del Paso 1.
+
+```bash
+cp -n .env.example .env
+uv lock
+uv sync --locked
+docker compose config --quiet
+docker compose up -d --wait postgres kafka
+docker compose run --rm --no-deps kafka-init
+bash scripts/verify_infrastructure.sh
+uv run --locked python scripts/verify_connections.py
+```
+
+El lock anterior queda desactualizado por las nuevas dependencias. Regenerarlo localmente con acceso a PyPI y versionarlo. No distribuir `.env`. Los puertos de host son 55432 y 19092, configurables antes de levantar servicios. Dentro de Compose se usan `postgres:5432` y `kafka:29092`. El `Dockerfile` se deja preparado para los próximos servicios de Python. Todavía no se carga ninguna venta ni catálogo en el almacén. `docker compose down` conserva los volúmenes; **no usar `down -v`** en un almacén con datos. Los scripts de inicialización solo se ejecutan con el volumen PostgreSQL vacío. No cambiar de modo fixture a private sobre la misma base/tópico; la separación de escenarios se formalizará con el runner.
+
+Diagnóstico: `docker compose ps -a`, `docker compose logs --tail=80 postgres kafka`. Si falla el init de una base completamente nueva, revisar el error antes de decidir reconstruir el volumen; nunca borrar volúmenes de otros proyectos.
+
+Contrato técnico: [esquema del almacén](docs/warehouse_schema.md).

@@ -199,7 +199,7 @@ Se preserva la documentación cronológica y las anotaciones locales. `README.md
 
 `certify_clean_clone.sh` clona origin en directorio temporal, usa un proyecto Compose y puertos independientes, verifica el estado inicial, dashboard y conciliación; publica demo solo en fixture, fuerza fallo antes del commit de Silver/Gold y compara huellas y checkpoints de transformación; reintenta, valida 14 ventas nuevas y repite para demostrar idempotencia. La ingesta de Bronze sí permanece tras el rollback: esa es la razón por la que puede recuperarse. No borrar volúmenes privados. Los logs de fallo sobreviven porque la auditoría se realiza con conexión independiente.
 
-Estado del clon: Pendiente de ejecutar desde origin.
+Estado del clon: PASS en clon de origin, commit `a93820639d77e6645bba820c44f9eae49d756b0f` (fixture).
 
 La guía de estudio y el guion de exposición explican el sistema sin exigir memorizar código. El paquete no cambia reglas de negocio ni servicios; añade comprobaciones y documentación. La revisión de confidencialidad y autorización de exhibición siguen a cargo del autor.
 <!-- step6-final-end -->

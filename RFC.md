@@ -1,6 +1,6 @@
 # RFC — Plataforma de inteligencia operacional para una distribuidora de material eléctrico
 
-**Estado:** implementación académica funcional; Pasos 1–5 aprobados por el autor; cierre pendiente de certificación desde origin.
+**Estado:** implementación académica funcional; certificación final ejecutada.
 **Fecha:** 6 de diciembre de 2026.  
 **Autor:** Miguel Ángel Guerrero Espinoza. Maestría en Ciencia de Datos, Ingeniería de Datos.  
 **Nombre sugerido del repositorio:** `electrical-distribution-data-platform`.
@@ -244,14 +244,14 @@ Dos propuestas integrales: A usa Kafka, PostgreSQL, microbatch Python/SQL y Stre
 
 | Criterio | Cómo comprobar | Meta | Obtenido |
 |---|---|---|---|
-| Flujo reproducible | Clon limpio, configuración y `docker compose up --build` | Dashboard funcional con fixtures | Pendiente de ejecutar desde origin. |
+| Flujo reproducible | Clon limpio, configuración y `docker compose up --build` | Dashboard funcional con fixtures | PASS en clon de origin, commit `a93820639d77e6645bba820c44f9eae49d756b0f` (fixture). |
 | Capas | Inspección de esquemas y datos | bronze/silver/gold independientes | PASS en WSL según confirmación del autor: 3 esquemas de datos y 1 de control, 14 tablas. |
 | Incrementalidad | Carga inicial, publicar lote nuevo, ejecutar nuevamente | Lee solo rango nuevo; checkpoint avanza | PASS en WSL, ensayo fixture: 15 mensajes nuevos; 14 ventas únicas. |
 | Idempotencia | Reejecutar sin nuevos datos; comparar conteos y huellas Gold ordenadas por llave; reenviar evento con nuevo offset | Gold igual; reenvío sin nueva venta | PASS en WSL: segunda corrida sin nuevos registros; huellas Gold iguales. |
 | Calidad | SQL que busca filas malas | ≥5 pruebas, 0 filas malas publicadas | PASS en WSL: 12 pruebas SQL; 0 filas malas en estado certificado. |
-| Conciliación | Comparar totales de fuentes preparadas contra Gold por fecha/tipo/sucursal | Diferencia cero tras reglas/rounding documentado | Pendiente de exportar evidencia local del estado inicial. |
+| Conciliación | Comparar totales de fuentes preparadas contra Gold por fecha/tipo/sucursal | Diferencia cero tras reglas/rounding documentado | PASS en fixture por fecha/sucursal/tipo/procedencia y en evidencia inicial local. |
 | Historia | Cargar segundo snapshot con cambio de departamento | Ambos estados consultables; corte previo intacto | PASS en ensayo fixture: dos cortes, 7 cambios de departamento conservados. |
-| Recuperación | Forzar un fallo controlado antes de commit | No avanza checkpoint de etapa fallida, Gold previo válido, recuperación sin duplicados | Implementada; prueba de fallo controlado pendiente en clon fixture. |
+| Recuperación | Forzar un fallo controlado antes de commit | No avanza checkpoint de etapa fallida, Gold previo válido, recuperación sin duplicados | PASS en clon fixture: fallo antes de commit, Gold y checkpoints intactos, recuperación posterior. |
 | Observabilidad | Revisar registro de dos corridas y falla | Cada paso con tiempos, leídas/escritas/rechazadas y estado | PASS en WSL: log de etapas de ingesta y transformación, tiempos y conteos. |
 | Preguntas de negocio | Mostrar cada Q1–Q8 con datos preparados/sintéticos etiquetados | 8/8 respondidas | PASS en WSL: 8 consultas y 4 páginas AppTest. La interpretación ejecutiva se prepara con evidencia local. |
 
@@ -317,9 +317,9 @@ Este apartado y la columna Obtenido de §10 describen el estado final y prevalec
 
 **Resultados técnicos:** escenario privado inicial 4,220 productos, 7 sucursales, 218,892 ventas y 29,540 filas de inventario (conteos de manifiesto y verificaciones aprobadas). Fixture inicial 24 productos, 1,348 ventas y 168 inventarios. Ensayo fixture: 1,363 mensajes Bronze, 1,362 ventas Gold y 336 inventarios; al repetir, Gold permanece igual. Demo privada reservada: valores previstos 218,907 mensajes, 218,906 ventas y 59,080 inventarios. No se declara ejecutada la demo privada antes de la exposición.
 
-**Certificación desde remoto:** Pendiente de ejecutar desde origin.
+**Certificación desde remoto:** PASS en clon de origin, commit `a93820639d77e6645bba820c44f9eae49d756b0f` (fixture).
 
-**Conciliación:** Pendiente de exportar evidencia local del estado inicial.
+**Conciliación:** PASS en fixture por fecha/sucursal/tipo/procedencia y en evidencia inicial local.
 
 Los resultados monetarios se extraen de `logs/evidencia_<modo>_initial.md`, no se versionan cuando son privados. Las seis sucursales sintéticas no representan desempeño comercial real; Hermosillo histórico preparado tampoco es un informe contable oficial. La exposición debe identificar procedencia y autorización de uso. No hay garantía de exactly-once entre sistemas, alta disponibilidad ni reconstrucción histórica fuera de las fotografías. La fecha de corte de simulación no es la fecha de ejecución.
 

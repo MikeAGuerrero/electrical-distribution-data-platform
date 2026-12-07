@@ -1,0 +1,1 @@
+SELECT event_id FROM gold.fct_sales WHERE quantity<=0 OR (document_type='DV' AND (net_quantity>=0 OR net_sales_amount>0 OR total_cost>=0)) OR (document_type IN ('F','N') AND (net_quantity<=0 OR net_sales_amount<0 OR total_cost<=0));

@@ -1,0 +1,1 @@
+SELECT product_sk,branch_id,date_key FROM gold.fct_inventory_snapshot WHERE stock_quantity<0 OR last_unit_cost IS NULL OR last_unit_cost<=0 OR inventory_value IS DISTINCT FROM stock_quantity*last_unit_cost OR currency<>'MXN';

@@ -1,0 +1,1 @@
+SELECT f.event_id FROM gold.fct_sales f LEFT JOIN gold.dim_product p USING(product_sk) LEFT JOIN gold.dim_branch b USING(branch_id) LEFT JOIN gold.dim_date d USING(date_key) WHERE p.product_sk IS NULL OR b.branch_id IS NULL OR d.date_key IS NULL;

@@ -132,3 +132,43 @@ Cuatro partidas reciben costo imputado a partir de referencia de SKU, y seis cos
 
 **Commit sugerido:** `feat: implement incremental Kafka and file ingestion into bronze`.
 
+
+
+<!-- step4-transformation -->
+## Paso 4 — Transformación y calidad de datos
+
+### Responsabilidades y diseño
+
+El paso 3 quedó aprobado en WSL. Bronze conserva los mensajes de transporte; Silver representa las operaciones únicas y normalizadas. No se cambia Docker Compose, el contrato de las fuentes, las dependencias o las 14 tablas físicas. Se añaden tres índices sobre `silver.*.source_raw_id`, necesarios para localizar las filas nuevas sin recorrer toda la tabla de hechos. Los índices no agregan entidades.
+
+El runner de transformación captura `max(raw_id)+1` en cada tabla Bronze (límite superior exclusivo) bajo el mismo advisory lock de la ingesta. Cada tabla Silver tiene su checkpoint `transform:silver.<tabla>`; Gold usa checkpoints independientes `transform:gold.<tabla>` y dos para el calendario. `raw_id` es identidad técnica de llegada, no fecha de negocio; las ventas tardías pueden entrar sin perderse. El rango `[lower,upper)` puede tener huecos de secuencia válidos. Una corrida sin novedades no relee filas de Bronze ni reprocesa hechos; las consultas de calidad y huellas sí verifican el almacén completo, por diseño.
+
+Python convierte de forma estricta JSON/CSV a tipos de SQL (UUID, fechas ISO, enteros, `Decimal`, booleanos). Valida campos exactos del contrato v1, moneda MXN, origen, claves contables excluidas, signo y ecuación de ganancias. No vuelve a imputar costos: respeta `cost_estimated` de la preparación. Para evitar un INSERT por fila, lee bloques de 5,000 y usa COPY a una tabla temporal tipada. Esta tabla solo vive en la sesión/transacción. Las reglas de identidad y upsert se ejecutan en archivos SQL versionados, uno por cada tabla de destino. `ANALYZE` de la temporal ayuda al optimizador con los lotes grandes.
+
+### Orden de dependencias
+
+1. `silver.products`: actualización tipo 1 por clave; prevalece la última entrega válida. La identidad natural no cambia.
+2. `silver.inventory_snapshots`: grano fecha/sucursal/producto; valida referencias. Un reenvío igual se omite, una fotografía conflictiva o inválida detiene la publicación.
+3. `silver.sales_lines`: valida producto y cabecera implícita de folio; la cabecera existente prevalece, o la primera fila válida por raw_id. Se conserva la primera identidad válida por UUID y folio/SKU; un reenvío equivalente se omite y los conflictos se registran. Si identidades contradictorias cruzadas compiten en un mismo lote, se conserva el candidato determinista y se rechazan los demás, sin sobrescritura. No se pretende reparar los datos ambiguos de origen.
+4. `gold.dim_branch`: siete sucursales desde metadatos de control.
+5. `gold.dim_product`: upsert preservando `product_sk` (SCD1 para atributos descriptivos).
+6. `gold.dim_date`: calendario continuo entre el mínimo y máximo observados, se amplía con fechas nuevas por ambos extremos. No se suman fechas de inventario.
+7. `gold.fct_sales`: inserta únicamente operaciones nuevas aceptadas. Los importes de DV ya son negativos; `net_quantity` es columna generada.
+8. `gold.fct_inventory_snapshot`: inserta fotografías nuevas; `inventory_value` se calcula en PostgreSQL, preservando departamentos históricos.
+
+### Atomicidad, errores y observabilidad
+
+Una sola transacción publica Silver, Gold y checkpoints, tras doce consultas que buscan filas malas. Si una prueba falla, ROLLBACK preserva la versión anterior y los checkpoints. Bronze no se deshace: es el registro de entradas. Para los rechazos recuperables de ventas/productos se conservan sus motivos en `control.rejected_rows` dentro de la transacción que publica el resto. Los rechazos de una fotografía que bloquea la publicación se registran después del rollback con una conexión de auditoría. Un fallo de SQL puede dejar sin persistir rechazos intermedios de otras etapas; se volverán a evaluar en el siguiente intento. No avanzar automáticamente si se requiere corregir un conflicto de snapshot. Las revisiones explícitas de un corte ya publicado y la evolución del universo de productos a través de cortes quedan fuera de esta versión: se bloquean, no se sobrescriben silenciosamente.
+
+La conexión de auditoría autocommit conserva `control.run_log` independiente de la transacción de datos. En fallo registra status failed, cero escrituras confirmadas y escrituras intentadas en el mensaje. Si hay caída abrupta antes de actualizar auditoría puede quedar estado running, que indica corrida no cerrada; el checkpoint confirmado es autoridad. Cada etapa registra leídas, escritas, rechazadas, omitidas, horas y checkpoints. Los conteos del calendario tienen grano distinto (filas fuente vs días), y `quality_tests.rows_read` cuenta pruebas, no filas. `scripts/run.py` comparte UUID de corrida entre ingesta y transformación; cada fase adquiere el mismo bloqueo de sesión, aunque no hay un bloqueo distribuido entre ambas fases. En este prototipo se ejecuta un runner por vez.
+
+### Indicadores y decisiones
+
+Ocho consultas en `sql/metrics/` entregan resultados al futuro dashboard, mediante `scripts/metrics.py`. Ventas y utilidad son sumas; margen y tasa de devolución son cocientes de sumas, con denominador no positivo/cero como N/D. Crecimiento mensual solo si dos meses consecutivos tienen filas y ambos están completos dentro del filtro de fechas (no prueba que cada sucursal tenga cobertura perfecta). Los importes se calculan en MXN según la convención académica aprobada. El filtro de departamento solo se aplica a inventario. El corte de inventario es una fecha exacta: jamás se suman dos cortes. Origen se filtra sobre los hechos, no por el origen del maestro de productos. En faltantes, el filtro de origen se aplica a ventas e inventario; una combinación que no exista puede arrojar cero resultados, no un error. No sumar unidades de SKU heterogéneos como KPI global.
+
+Rotación: ventana calendario de 6 y 18 meses inclusivas; compra o venta reciente protege de la alerta. Se consulta la última venta F/N observada hasta el corte, nunca DV. Si hay una venta observada posterior a la última venta declarada, se señala `recency_discrepancy` y se usa la fecha más reciente como evidencia para evitar una falsa alerta; la fotografía original no se modifica. Si faltan fechas y no existe evidencia de recencia, se clasifica SIN INFORMACION de manera conservadora. No es rotación financiera. Posible faltante: STOCK, existencia 0 y demanda neta positiva de 18 meses. ABC por sucursal, orden descendente y desempate por código, total de valores positivos; el SKU que cruza el límite completa su clase. Marca filtra la presentación tras calcular la clasificación de la sucursal, no redefine el denominador ABC. Si se seleccionan todas las sucursales se muestran siete clasificaciones, no un ABC consolidado.
+
+### Verificación y recuperación
+
+`test_transform_validation.py` prueba sin DB los contratos; se validaron también los archivos completos de ambos escenarios en el entorno de generación. `verify_warehouse.py` ejecuta doce pruebas SQL y ocho consultas, compara conteos con el manifiesto y registra una huella de cada tabla Gold (MD5 de los registros JSON ordenados por su llave; sirve para detectar cambios accidentales, no para seguridad). El segundo run debe leer/escribir cero en etapas de datos y conservar las cinco huellas. `--fail-before-commit` permite forzar un rollback controlado de las transformaciones, sin publicar cambios. No usar el lote demo antes de la certificación final. Las pruebas en PostgreSQL y Kafka se deben ejecutar en WSL; no hay Docker ni servidor PostgreSQL en el entorno de generación.
+

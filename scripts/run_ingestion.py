@@ -9,10 +9,10 @@ from producer import publish,producer_key
 from consumer import make_consumer,watermarks,consume
 
 
-def run(batch='initial',mode=None):
+def run(batch='initial',mode=None,run_id=None):
     mode,directory,manifest = mode_config(mode)
     hashes = manifest['sha256']; counts = manifest['validation']
-    run_id = uuid4()
+    run_id = run_id or uuid4()
     consumer = make_consumer()
     try:
         with connect() as conn:

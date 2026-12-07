@@ -1,0 +1,2 @@
+-- Fixed global catalog for this prototype: all seven branches in every complete cut.
+SELECT d.date_key,b.branch_id FROM (SELECT DISTINCT date_key FROM gold.fct_inventory_snapshot) d CROSS JOIN gold.dim_branch b LEFT JOIN gold.fct_inventory_snapshot f ON f.date_key=d.date_key AND f.branch_id=b.branch_id GROUP BY d.date_key,b.branch_id HAVING count(f.product_sk)<>(SELECT count(*) FROM gold.dim_product);

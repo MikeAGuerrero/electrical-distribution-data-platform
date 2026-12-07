@@ -1,0 +1,4 @@
+SELECT 'sales' AS entity WHERE (SELECT count(*) FROM silver.sales_lines)<>(SELECT count(*) FROM gold.fct_sales) OR (SELECT coalesce(sum(sales_amount_mxn),0) FROM silver.sales_lines)<>(SELECT coalesce(sum(net_sales_amount),0) FROM gold.fct_sales) OR (SELECT coalesce(sum(gross_profit_mxn),0) FROM silver.sales_lines)<>(SELECT coalesce(sum(gross_profit),0) FROM gold.fct_sales)
+UNION ALL SELECT 'inventory' WHERE (SELECT count(*) FROM silver.inventory_snapshots)<>(SELECT count(*) FROM gold.fct_inventory_snapshot) OR (SELECT coalesce(sum(stock_quantity*last_unit_cost_mxn),0) FROM silver.inventory_snapshots)<>(SELECT coalesce(sum(inventory_value),0) FROM gold.fct_inventory_snapshot)
+UNION ALL SELECT 'products' WHERE (SELECT count(*) FROM silver.products)<>(SELECT count(*) FROM gold.dim_product)
+UNION ALL SELECT 'branches' WHERE (SELECT count(*) FROM gold.dim_branch)<>7;

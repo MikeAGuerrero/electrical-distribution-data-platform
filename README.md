@@ -1,119 +1,89 @@
-# Plataforma de inteligencia operacional
+# Plataforma de inteligencia operacional | Electrical Distribution Data Platform
 
-Proyecto académico de Ingeniería de Datos. PostgreSQL y Kafka constituyen la infraestructura del Paso 2; Streamlit se incorporará en el Paso 5.
+Prototipo académico de Ingeniería de Datos para evaluar ventas, rentabilidad, devoluciones, clasificación ABC y capital invertido en inventarios de siete sucursales de una distribuidora de material eléctrico. No es un ERP ni un despliegue empresarial.
 
-## Paso 1 — ejecución desde la raíz (WSL)
+**Entrega:** [RFC](RFC.md) · [Bitácora](BITACORA.md) · [Guía de estudio](docs/GUIA_ESTUDIO.md) · [Guion de exposición](docs/GUION_EXPOSICION.md) · [Esquema](docs/warehouse_schema.md) · [Contratos](docs/data_contracts.md).
 
-```bash
-uv sync --locked
-uv run --locked python scripts/prepare.py --mode fixture
-uv run --locked python scripts/verify_sources.py --mode fixture
-```
+## Inicio rápido (clon limpio, escenario sintético)
 
-Modo privado opcional: copiar los dos Excel originales (nombres exactos) a `data/private/`. Ejecutar:
+Requisitos: Git, Docker Engine/Desktop con Compose v2, acceso a las imágenes y dependencias de Internet. Para los comandos opcionales en WSL: uv y Python compatible con `.python-version` (3.12). Si el repositorio es privado, se necesita permiso para clonarlo.
 
 ```bash
-uv run --locked python scripts/prepare.py --mode private
-uv run --locked python scripts/verify_sources.py --mode private
-```
-
-Los modos **no deben mezclarse**. `data/fixtures/` es un escenario 100 % sintético, publicable y autónomo, con 24 SKU; `data/prepared/` contiene el escenario académico basado en los Excel privados, más simulación de seis sucursales. Los derivados privados conservan códigos, marcas e importes comerciales: no son públicos aunque clientes, vendedores, proveedores y folios se hayan sustituido por aliases. No subir originales, derivados ni manifiestos privados a GitHub. Los alias no constituyen garantía de anonimización irreversible.
-
-Archivos de cada escenario: `products.csv`, `branches.csv`, `inventory_initial.csv`, `sales_initial.jsonl`, `inventory_demo.csv`, `sales_demo.jsonl`, `manifest.json`. El manifiesto contiene conteos y SHA-256. El modo privado agrega `preparation_issues.jsonl` con filas de origen y razones. Las fotos demo incluyen un cambio de departamento por sucursal; el lote demo contiene 14 eventos nuevos y una reentrega idéntica. Las fechas son de simulación, no del sistema actual. La preparación es determinista para los mismos archivos y versión del script.
-
-Documentación: [RFC](RFC.md), [Bitácora](BITACORA.md), [contratos](docs/data_contracts.md).
-
-## Paso 2 — infraestructura (WSL)
-
-Superponer el paquete de Paso 2 al repositorio, sin borrar los archivos del Paso 1.
-
-```bash
-cp -n .env.example .env
-uv lock
-uv sync --locked
-docker compose config --quiet
-docker compose up -d --wait postgres kafka
-docker compose run --rm --no-deps kafka-init
-bash scripts/verify_infrastructure.sh
-uv run --locked python scripts/verify_connections.py
-```
-
-El lock anterior queda desactualizado por las nuevas dependencias. Regenerarlo localmente con acceso a PyPI y versionarlo. No distribuir `.env`. Los puertos de host son 55432 y 19092, configurables antes de levantar servicios. Dentro de Compose se usan `postgres:5432` y `kafka:29092`. El `Dockerfile` se deja preparado para los próximos servicios de Python. Todavía no se carga ninguna venta ni catálogo en el almacén. `docker compose down` conserva los volúmenes; **no usar `down -v`** en un almacén con datos. Los scripts de inicialización solo se ejecutan con el volumen PostgreSQL vacío. No cambiar de modo fixture a private sobre la misma base/tópico; la separación de escenarios se formalizará con el runner.
-
-Diagnóstico: `docker compose ps -a`, `docker compose logs --tail=80 postgres kafka`. Si falla el init de una base completamente nueva, revisar el error antes de decidir reconstruir el volumen; nunca borrar volúmenes de otros proyectos.
-
-Contrato técnico: [esquema del almacén](docs/warehouse_schema.md).
-
-
-<!-- step3-ingestion -->
-## Paso 3 — ingesta inicial y checkpoints (WSL)
-
-No sobrescribir el Compose corregido del Paso 2 ni borrar volúmenes. Elegir **un solo modo** sobre este almacén vacío. Los comandos sin `--mode` usan `DATA_MODE` en `.env` (por defecto fixture); si se quiere el escenario completo privado, configurar `DATA_MODE=private` antes de la primera ingesta. No mezclar modos. Para un segundo escenario usar otro proyecto Compose y puertos independientes para PostgreSQL y Kafka.
-
-```bash
-uv run --locked python scripts/test_ingestion_logic.py
-uv run --locked python scripts/run_ingestion.py --batch initial
-uv run --locked python scripts/verify_ingestion.py --batch initial
-uv run --locked python scripts/run_ingestion.py --batch initial
-uv run --locked python scripts/verify_ingestion.py --batch initial --expect-noop
-```
-
-Se reserva `--batch demo` para la prueba final, después de implementar Silver/Gold. En caso de error ejecutar nuevamente el mismo comando sin borrar datos, revisar `logs/ingestion.log` y `control.run_log`. Si hubo fallo entre publicación y checkpoint y se verificó que solo existen retransmisiones idénticas, el verificador admite `--allow-retransmissions`. No omitir offsets perdidos. El código no requiere nuevas dependencias ni un cambio de lock. Ver [bitácora](BITACORA.md) y [RFC](RFC.md).
-
-
-
-<!-- step4-transformation -->
-## Paso 4: Silver, Gold y calidad
-
-Desde la raíz, con el escenario ya vinculado y PostgreSQL/Kafka operativos:
-
-```bash
-uv run --locked python scripts/update_step4_docs.py
-uv run --locked python scripts/test_transform_validation.py
-uv run --locked python scripts/run.py --batch initial
-uv run --locked python scripts/verify_warehouse.py --batch initial --save-fingerprint
-uv run --locked python scripts/run.py --batch initial
-uv run --locked python scripts/verify_warehouse.py --batch initial --expect-noop --compare-fingerprint
-```
-
-El primer `run.py` aprovecha Bronze ya cargado; la segunda corrida no cambia Gold. Las huellas se guardan en `logs/` (no versionado). El dashboard consumirá las consultas de `sql/metrics/` mediante `scripts/metrics.py`. No ejecutar `--batch demo` hasta tener el dashboard. Si hay un error, revisar `logs/ingestion.log` y el traceback; repetir tras corregir, no eliminar volúmenes. Para comprobar rollback (opcional), `uv run --locked python scripts/run_transform.py --fail-before-commit` devuelve código distinto de cero intencionalmente; repetir el runner normal para recuperar el estado de auditoría exitoso. No se cambia la configuración existente de Docker Compose ni `uv.lock`.
-
-
-
-<!-- step5-dashboard -->
-## Paso 5: Dashboard y certificación integral
-
-En el entorno principal existente, conservar `.env` (modo private o fixture) y volúmenes. Desde la raíz:
-
-```bash
-uv run --locked python scripts/update_step5_docs.py
-uv run --locked python scripts/test_dashboard_helpers.py
-docker compose config --quiet
+# Desde la raíz del repositorio recién clonado:
 docker compose up -d --build
 docker compose ps -a
-docker compose logs --tail=40 runner
+```
+
+Abrir http://localhost:8501. PostgreSQL y Kafka deben estar saludables; kafka-init y runner deben terminar con código 0; dashboard debe estar saludable. No se necesita Excel, `.env` ni instalar Python en el host para la ejecución Docker. Las dependencias se instalan dentro de la imagen con `uv sync --locked`. El modo predeterminado es `fixture`. En caso de conflicto de puertos, definir POSTGRES_PORT, KAFKA_PORT y DASHBOARD_PORT antes de levantar un proyecto aislado.
+
+```bash
+docker compose run --rm --no-deps -T runner python scripts/verify_warehouse.py --batch initial --save-fingerprint
 docker compose exec -T dashboard python scripts/verify_dashboard.py
 ```
 
-Abrir http://localhost:8501. Compose arranca PostgreSQL y Kafka, crea el tópico (kafka-init), ejecuta la carga inicial y las pruebas (runner), y arranca Streamlit solo si el runner termina correctamente. Los servicios kafka-init y runner deben terminar con código 0; no son demonios. El runner usa `data/prepared` solo cuando DATA_MODE=private; el fixture está incluido en la imagen. El dashboard no monta las fuentes privadas y usa Gold exclusivamente para indicadores; también consulta control para estado. Las conexiones se realizan por DNS interno. `app_logs` es un volumen de logs de contenedor, separado de `logs/` de WSL. Para consultar `docker compose logs runner` o `docker compose run --rm --no-deps runner ls logs`.
+## Arquitectura
 
-Certificación integral independiente (no consume el demo privado):
-
-```bash
-bash scripts/certify_fixture.sh
+```mermaid
+flowchart LR
+  C[CSV catálogo e inventario] --> B[Bronze PostgreSQL]
+  E[JSONL ventas históricas o sintéticas] --> P[Producer Python]
+  P --> K[Kafka sales_events]
+  K --> L[Consumer Python]
+  L --> B
+  B --> S[Silver: conformación y deduplicación]
+  S --> G[Gold: modelo dimensional]
+  G --> D[Streamlit: 4 páginas]
+  B -.-> A[Control: checkpoints, run_log, rejected_rows]
+  S -.-> A
+  G -.-> A
 ```
 
-Usa un proyecto Compose nuevo, puertos 55433/19093/8502, y volúmenes distintos. Si hay colisión, configurar CERT_POSTGRES_PORT, CERT_KAFKA_PORT, CERT_DASHBOARD_PORT. Los datos del proyecto principal no se borran. El script verifica estado inicial, cuatro páginas, demo (15 mensajes, 14 nuevas ventas, siete cambios de departamento) y reejecución sin cambios de Gold. Al terminar detener o eliminar únicamente el proyecto de certificación indicado por el script. No ejecutar `down -v` en el principal.
+Cinco servicios Compose (postgres, kafka, kafka-init, runner, dashboard), 14 tablas (3 Bronze, 3 Silver, 5 Gold, 3 Control), ocho transformaciones SQL ordenadas, doce pruebas SQL y ocho consultas de negocio. `scripts/run.py` coordina el proceso. El modelo Gold incluye dimensiones producto, sucursal y fecha, ventas al grano folio/SKU e inventarios al grano SKU/sucursal/corte. Departamento es atributo local historizado en snapshots. El valor de inventario nunca se suma entre fechas. Los indicadores se consultan en SQL; Streamlit presenta y agrega resultados.
 
-Para una demostración en vivo sobre el entorno principal, solo cuando se decida consumir el lote:
+## Demo incremental (ejecutar solo una vez antes de la repetición)
+
+En un almacén fixture que todavía esté en el estado inicial:
 
 ```bash
-uv run --locked python scripts/run.py --batch demo
-uv run --locked python scripts/verify_demo.py
-uv run --locked python scripts/verify_warehouse.py --batch demo --save-fingerprint
-uv run --locked python scripts/run.py --batch demo
-uv run --locked python scripts/verify_warehouse.py --batch demo --expect-noop --compare-fingerprint
+docker compose run --rm --no-deps -T runner python scripts/run.py --batch demo
+docker compose run --rm --no-deps -T runner python scripts/verify_demo.py
+docker compose run --rm --no-deps -T runner python scripts/verify_warehouse.py --batch demo --save-fingerprint
+docker compose run --rm --no-deps -T runner python scripts/run.py --batch demo
+docker compose run --rm --no-deps -T runner python scripts/verify_warehouse.py --batch demo --expect-noop --compare-fingerprint
 ```
 
-En Streamlit pulsar Actualizar datos y seleccionar el nuevo corte y fecha final de ventas. No hay recarga automática ni programación periódica. El dashboard se puede ejecutar desde WSL con `uv run --locked streamlit run dashboard/app.py` si se detiene antes el contenedor dashboard para liberar 8501. Los comandos de WSL usan `.env` y los puertos publicados; los contenedores usan los puertos internos.
+| Medida fixture | Inicial | Demo | Repetición |
+|---|---:|---:|---:|
+| Mensajes Bronze | 1348 | 1363 | 1363 |
+| Ventas Gold | 1348 | 1362 | 1362 |
+| Inventarios Gold | 168 | 336 | 336 |
 
+Demo: 15 mensajes, 14 operaciones nuevas, una retransmisión y siete cambios de departamento. La repetición conserva huellas de las cinco tablas Gold. Se agregan logs, no hechos. En la interfaz pulsar Actualizar datos y seleccionar el 13 de octubre de 2026.
+
+## Calidad, recuperación y observabilidad
+
+`sql/tests/` contiene pruebas que devuelven filas malas (cero es éxito). Silver/Gold y sus checkpoints de transformación se confirman en una sola transacción. Ante error crítico se revierte esa transacción, se registra el fallo y se reintenta tras corregir su causa. Bronze conserva datos y offsets confirmados. No se garantiza exactamente una entrega en Kafka/PostgreSQL; la deduplicación de negocio evita ventas repetidas.
+
+```bash
+docker compose logs --tail=80 runner dashboard
+docker compose exec -T postgres psql -U warehouse_admin -d operations_warehouse -c "SELECT run_id,step,started_at,finished_at,rows_read,rows_written,rows_rejected,rows_skipped,status FROM control.run_log ORDER BY log_id DESC LIMIT 28;"
+```
+
+Para ensayo aislado desde el código local: `bash scripts/certify_fixture.sh`. Para comprobar además que el remoto contiene todos los archivos: `bash scripts/certify_clean_clone.sh` (desde el repositorio ya publicado; clona origin y usa otros puertos y volúmenes; realiza también prueba de rollback y conciliación). Sus evidencias quedan en `logs/`, fuera de Git.
+
+## Escenario privado opcional
+
+El escenario fixture versionado es completamente sintético. Para reproducir el análisis privado con autorización, copiar los dos Excel de trabajo a `data/private/`, ejecutar `uv sync --locked`, `uv run --locked python scripts/prepare.py --mode private` y `uv run --locked python scripts/verify_sources.py --mode private`. Crear `.env` a partir de `.env.example` con DATA_MODE=private **antes de inicializar volúmenes nuevos e independientes**. No cambiar el modo de un almacén existente. En WSL se puede ejecutar `uv run --locked python scripts/run.py --batch initial`. Para resultados iniciales locales y conciliación: `uv run --locked python scripts/collect_evidence.py`.
+
+Las fechas son simuladas (cortes 12 y 13 de octubre de 2026). Los datos históricos preparados corresponden a Hermosillo; las otras seis sucursales son simuladas. No publicar originales, derivados privados, logs, credenciales, capturas de indicadores privados ni evidencia comercial sin autorización. La sustitución de identificadores no garantiza anonimización. Los márgenes son académicos; no equivalen a utilidad neta o contabilidad fiscal. No se modelan compras, backorders, inventario continuo ni optimización de reposición.
+
+## Organización del repositorio
+
+- `data/fixtures/`: fuentes sintéticas reproducibles y manifiesto SHA-256.
+- `scripts/`: preparación, ingesta, transformaciones, pruebas, orquestación y certificación.
+- `sql/schema/`, `sql/transforms/`, `sql/tests/`, `sql/metrics/`: DDL, ocho transformaciones, doce pruebas y ocho consultas.
+- `dashboard/`: interfaz Streamlit y utilidades de presentación.
+- `docs/`: contratos, decisiones y materiales de exposición.
+- `pyproject.toml`, `uv.lock`, `Dockerfile`, `docker-compose.yml`: entorno reproducible.
+
+`docker compose stop` detiene servicios y conserva datos. `docker compose down` conserva volúmenes; **no ejecutar `down -v` sobre el entorno privado**. Si se requiere repetir demo desde cero, crear un proyecto fixture independiente. El proyecto es local, de un broker y una partición; no se propone como arquitectura de producción.

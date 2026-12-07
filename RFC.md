@@ -1,6 +1,6 @@
 # RFC — Plataforma de inteligencia operacional para una distribuidora de material eléctrico
 
-**Estado:** propuesta inicial para implementación académica (pendiente de comprobar mediante ejecución).  
+**Estado:** implementación académica funcional; Pasos 1–5 aprobados por el autor; cierre pendiente de certificación desde origin.
 **Fecha:** 6 de diciembre de 2026.  
 **Autor:** Miguel Ángel Guerrero Espinoza. Maestría en Ciencia de Datos, Ingeniería de Datos.  
 **Nombre sugerido del repositorio:** `electrical-distribution-data-platform`.
@@ -244,16 +244,16 @@ Dos propuestas integrales: A usa Kafka, PostgreSQL, microbatch Python/SQL y Stre
 
 | Criterio | Cómo comprobar | Meta | Obtenido |
 |---|---|---|---|
-| Flujo reproducible | Clon limpio, configuración y `docker compose up --build` | Dashboard funcional con fixtures | Pendiente |
-| Capas | Inspección de esquemas y datos | bronze/silver/gold independientes | Pendiente |
-| Incrementalidad | Carga inicial, publicar lote nuevo, ejecutar nuevamente | Lee solo rango nuevo; checkpoint avanza | Pendiente |
-| Idempotencia | Reejecutar sin nuevos datos; comparar conteos y huellas Gold ordenadas por llave; reenviar evento con nuevo offset | Gold igual; reenvío sin nueva venta | Pendiente |
-| Calidad | SQL que busca filas malas | ≥5 pruebas, 0 filas malas publicadas | Pendiente |
-| Conciliación | Comparar totales de fuentes preparadas contra Gold por fecha/tipo/sucursal | Diferencia cero tras reglas/rounding documentado | Pendiente |
-| Historia | Cargar segundo snapshot con cambio de departamento | Ambos estados consultables; corte previo intacto | Pendiente |
-| Recuperación | Forzar un fallo controlado antes de commit | No avanza checkpoint de etapa fallida, Gold previo válido, recuperación sin duplicados | Pendiente |
-| Observabilidad | Revisar registro de dos corridas y falla | Cada paso con tiempos, leídas/escritas/rechazadas y estado | Pendiente |
-| Preguntas de negocio | Mostrar cada Q1–Q8 con datos preparados/sintéticos etiquetados | 8/8 respondidas | Pendiente |
+| Flujo reproducible | Clon limpio, configuración y `docker compose up --build` | Dashboard funcional con fixtures | Pendiente de ejecutar desde origin. |
+| Capas | Inspección de esquemas y datos | bronze/silver/gold independientes | PASS en WSL según confirmación del autor: 3 esquemas de datos y 1 de control, 14 tablas. |
+| Incrementalidad | Carga inicial, publicar lote nuevo, ejecutar nuevamente | Lee solo rango nuevo; checkpoint avanza | PASS en WSL, ensayo fixture: 15 mensajes nuevos; 14 ventas únicas. |
+| Idempotencia | Reejecutar sin nuevos datos; comparar conteos y huellas Gold ordenadas por llave; reenviar evento con nuevo offset | Gold igual; reenvío sin nueva venta | PASS en WSL: segunda corrida sin nuevos registros; huellas Gold iguales. |
+| Calidad | SQL que busca filas malas | ≥5 pruebas, 0 filas malas publicadas | PASS en WSL: 12 pruebas SQL; 0 filas malas en estado certificado. |
+| Conciliación | Comparar totales de fuentes preparadas contra Gold por fecha/tipo/sucursal | Diferencia cero tras reglas/rounding documentado | Pendiente de exportar evidencia local del estado inicial. |
+| Historia | Cargar segundo snapshot con cambio de departamento | Ambos estados consultables; corte previo intacto | PASS en ensayo fixture: dos cortes, 7 cambios de departamento conservados. |
+| Recuperación | Forzar un fallo controlado antes de commit | No avanza checkpoint de etapa fallida, Gold previo válido, recuperación sin duplicados | Implementada; prueba de fallo controlado pendiente en clon fixture. |
+| Observabilidad | Revisar registro de dos corridas y falla | Cada paso con tiempos, leídas/escritas/rechazadas y estado | PASS en WSL: log de etapas de ingesta y transformación, tiempos y conteos. |
+| Preguntas de negocio | Mostrar cada Q1–Q8 con datos preparados/sintéticos etiquetados | 8/8 respondidas | PASS en WSL: 8 consultas y 4 páginas AppTest. La interpretación ejecutiva se prepara con evidencia local. |
 
 Pruebas SQL propuestas: 1) duplicados por event_id o folio/SKU; 2) FK huérfanas; 3) signo de cantidad/importe/costo incompatible; 4) identidad `net_sales_amount - total_cost = gross_profit` dentro de tolerancia; 5) duplicados de snapshot por grano; 6) existencia negativa o costo no válido publicado; 7) códigos/documentos excluidos; 8) fechas de última compra/venta posteriores al corte; 9) conciliación de registros de carga; 10) identidad de procedencia y cortes completos. Incluir caso de cambio de sucursal de vendedor en Silver si resulta útil, sin ampliar dimensiones.
 
@@ -306,3 +306,21 @@ Referencias técnicas: imagen oficial PostgreSQL (https://hub.docker.com/_/postg
 
 **Metrics:** cuatro páginas sin excepciones, reconciliación de KPIs y filtro de sucursal, doce pruebas SQL sin filas malas, ocho consultas ejecutables, y demo con incremento exacto de 14 hechos de ventas por 15 mensajes de transporte y siete cambios de departamento conservados. Tras repetir la demo, cero lecturas/escrituras incrementales y huella Gold idéntica. El escenario fixture debe pasar de 1348 a 1362 ventas únicas y 168 a 336 inventarios; el privado debe pasar de 218892 a 218906 y 29540 a 59080, respectivamente. Certificación real pendiente de ejecutar en WSL; no se presenta como resultado medido todavía.
 
+<!-- step6-final-start -->
+## Cierre de implementación — Paso 6
+
+Este apartado y la columna Obtenido de §10 describen el estado final y prevalecen sobre las anotaciones de planificación de §§5–7 y anexos cronológicos que dicen «pendiente». Los Pasos 1–5 fueron ejecutados y aprobados por el autor en WSL. Las cifras de preparación son conteos de manifiesto; las pruebas de ejecución fueron confirmadas por el autor, no observadas directamente en el entorno de generación de documentos.
+
+**Arquitectura realizada:** cinco servicios Compose (postgres, kafka, kafka-init, runner, dashboard); PostgreSQL 18, Kafka 4.0.0 KRaft, Python/uv; 14 tablas (3 Bronze, 3 Silver, 5 Gold, 3 Control); ocho transformaciones, doce pruebas SQL, ocho consultas y cuatro páginas Streamlit. El directorio de Kafka definitivo es `/var/lib/kafka/data`. El código Python operativo está en `scripts/` (no `src/` como se contempló inicialmente). El catálogo fijo de sucursales se registra en metadatos de control. La publicación de Silver/Gold es atómica, el dashboard usa Gold y consulta control para estado. No se requiere OLTP, cloud ni nuevas dimensiones.
+
+**Trazabilidad de cambios:** Paso 1: limpieza y costo estimado, folio/SKU, fixtures deterministas y fotos completas. Paso 2: tipos, restricciones, puertos, corrección de ruta Kafka. Paso 3: checkpoints de archivos, productor, consumidor y vínculo de modo; entrega al menos una vez con deduplicación. Paso 4: índices, rollback, reglas ABC y recencia. Paso 5: cuatro páginas, runner automático, fixture aislado. Paso 6: conciliación exacta de fuentes preparadas contra Gold, ensayo controlado de rollback, clon remoto independiente y documentación ejecutiva. Ver BITACORA.md y anexos anteriores para motivos y limitaciones.
+
+**Resultados técnicos:** escenario privado inicial 4,220 productos, 7 sucursales, 218,892 ventas y 29,540 filas de inventario (conteos de manifiesto y verificaciones aprobadas). Fixture inicial 24 productos, 1,348 ventas y 168 inventarios. Ensayo fixture: 1,363 mensajes Bronze, 1,362 ventas Gold y 336 inventarios; al repetir, Gold permanece igual. Demo privada reservada: valores previstos 218,907 mensajes, 218,906 ventas y 59,080 inventarios. No se declara ejecutada la demo privada antes de la exposición.
+
+**Certificación desde remoto:** Pendiente de ejecutar desde origin.
+
+**Conciliación:** Pendiente de exportar evidencia local del estado inicial.
+
+Los resultados monetarios se extraen de `logs/evidencia_<modo>_initial.md`, no se versionan cuando son privados. Las seis sucursales sintéticas no representan desempeño comercial real; Hermosillo histórico preparado tampoco es un informe contable oficial. La exposición debe identificar procedencia y autorización de uso. No hay garantía de exactly-once entre sistemas, alta disponibilidad ni reconstrucción histórica fuera de las fotografías. La fecha de corte de simulación no es la fecha de ejecución.
+
+<!-- step6-final-end -->

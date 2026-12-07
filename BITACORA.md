@@ -192,3 +192,14 @@ Se añade `runner`, servicio de una ejecución, y `dashboard`, servicio HTTP. De
 ### Estado de validación
 En el entorno de generación se verificaron sintaxis, YAML y pruebas unitarias; ejecución real de Docker, Streamlit AppTest y consultas PostgreSQL pendiente de validación en WSL. No se ha comprobado visualmente el dashboard renderizado en navegador. El diseño se mantiene deliberadamente simple para la entrega académica.
 
+<!-- step6-final-start -->
+## Registro 06 — Cierre y defensa
+
+Se preserva la documentación cronológica y las anotaciones locales. `README.md` se reorganiza para que un evaluador arranque desde el repositorio sin recorrer seis paquetes. `collect_evidence.py` verifica hashes, concilia conteos e importes preparados con Gold agrupados por fecha/sucursal/tipo/origen (inventarios por sucursal/origen), ejecuta 12 pruebas y obtiene los ocho indicadores en una transacción de solo lectura. El informe queda en logs/ ignorado por Git.
+
+`certify_clean_clone.sh` clona origin en directorio temporal, usa un proyecto Compose y puertos independientes, verifica el estado inicial, dashboard y conciliación; publica demo solo en fixture, fuerza fallo antes del commit de Silver/Gold y compara huellas y checkpoints de transformación; reintenta, valida 14 ventas nuevas y repite para demostrar idempotencia. La ingesta de Bronze sí permanece tras el rollback: esa es la razón por la que puede recuperarse. No borrar volúmenes privados. Los logs de fallo sobreviven porque la auditoría se realiza con conexión independiente.
+
+Estado del clon: Pendiente de ejecutar desde origin.
+
+La guía de estudio y el guion de exposición explican el sistema sin exigir memorizar código. El paquete no cambia reglas de negocio ni servicios; añade comprobaciones y documentación. La revisión de confidencialidad y autorización de exhibición siguen a cargo del autor.
+<!-- step6-final-end -->

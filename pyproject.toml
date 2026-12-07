@@ -1,0 +1,10 @@
+[project]
+name = "electrical-distribution-data-platform"
+version = "0.1.0"
+description = "Academic operational intelligence data platform"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = []
+
+[tool.uv]
+package = false

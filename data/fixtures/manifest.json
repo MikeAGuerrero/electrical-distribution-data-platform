@@ -1,0 +1,44 @@
+{
+  "mode": "fixture",
+  "seed": 20261206,
+  "initial_cut": "2026-10-12",
+  "demo_cut": "2026-10-13",
+  "audit": {},
+  "validation": {
+    "products": 24,
+    "inventory_initial": 168,
+    "sales_initial": 1348,
+    "inventory_demo": 168,
+    "sales_demo_messages": 15,
+    "sales_demo_unique": 14,
+    "sales_by_origin": {
+      "synthetic": 1348
+    },
+    "inventory_by_branch": {
+      "1": 24,
+      "2": 24,
+      "3": 24,
+      "4": 24,
+      "5": 24,
+      "6": 24,
+      "7": 24
+    },
+    "sales_by_branch": {
+      "1": 174,
+      "2": 202,
+      "3": 185,
+      "4": 193,
+      "5": 191,
+      "6": 205,
+      "7": 198
+    }
+  },
+  "sha256": {
+    "products.csv": "6f79cd805d151ac7b6ba6abbae8be09cebc1fc27f694873d384dfd2c79fe2982",
+    "branches.csv": "ee26689081e839af69a3470f89096155e029ec3f41e00c2b081cac8f5ef941ee",
+    "inventory_initial.csv": "ae81e07f2ee4829c947a53049f3b5748c67979e81a34c0fa4109c44ebd26a050",
+    "inventory_demo.csv": "5c29e49658d543b8e5fbae542d1947a58edbdbeffdb536bc1a73272bcd2cb3cb",
+    "sales_initial.jsonl": "54709e0aacd2bd5f9faf4cda518d11dc56a3cdb5d438da0f5bf7cf40a772c867",
+    "sales_demo.jsonl": "f556677fbdd6f478a066051a4cc2b011fa8299c4fcc5f61cbcf8a1e400d39912"
+  }
+}

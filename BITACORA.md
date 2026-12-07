@@ -1,0 +1,93 @@
+# Bitácora de desarrollo y aprendizaje
+
+Proyecto: Plataforma de inteligencia operacional para distribución de material eléctrico.
+
+## Registro 00 — Cierre del planteamiento conceptual (6 de diciembre de 2026)
+
+**Estado:** diseño propuesto, no implementado ni certificado.
+
+### Acuerdos
+
+El sistema es académico y modela una operación ideal. Las reglas pueden diferir del ERP real; los cambios de fuentes, la anonimización y la simulación se documentan. Se usarán siete sucursales: 1 JUAREZ, 2 CASTELLON, 3 NUEVO LEON, 4 ISLAS AGRARIAS, 5 PEÑASCO, 6 OBREGON y 7 HERMOSILLO. El histórico preparado corresponde a Hermosillo, las demás sucursales se generan sintéticamente. No se implementará OLTP: Kafka simula sus eventos. El almacén se construirá en PostgreSQL y la entrega será Streamlit. El entorno incluye Docker Compose, Python/uv y Git. La rúbrica final requiere RFC y repositorio aunque no se entreguen tareas 5/6 separadas.
+
+### Conceptos para estudiar después
+
+- OLTP registra transacciones; OLAP analiza. El producer reemplaza la fuente OLTP, Kafka desacopla la generación de la carga analítica; Kafka no es el almacén dimensional.
+- Grano: ventas = una partida por documento y producto; inventario = un producto en una sucursal en una fecha de corte. Mezclar granos multiplica totales; agregar cada hecho antes de cruzar.
+- Dimensión: descripción de una entidad; hecho: observación medible. Gold tiene cinco tablas propuestas (dos hechos, tres dimensiones), mientras Bronze/Silver y control tienen responsabilidades distintas.
+- SCD tipo 1 corrige datos maestros sin guardar versiones en la dimensión. El departamento es sucursal-específico y se historiza con fotografías; no es correcto globalizarlo ni afirmar que se conoce el instante exacto del cambio.
+- Medida semiaditiva: existencia y valor de inventario se comparan en el tiempo, no se suman entre cortes. Margen y tasa de devolución son cocientes de sumas; no promediar porcentajes por fila.
+- Incrementalidad e idempotencia no son lo mismo: una evita releer datos ya procesados, la otra evita cambiar el resultado al repetirlos. Offset de Kafka identifica entrega; event_id identifica operación. Bronze conserva reenvíos, Silver/Gold los deduplican.
+- Checkpoint: posición confirmada después de guardar datos. Si se adelanta antes del commit, se pueden perder registros. Mantener progreso separado por etapa facilita recuperar fallos.
+- Calidad: buscar filas malas, además de controlar frescura, volumen y cuadre. No considerar pérdida comercial como error. Rollback impide exponer Gold parcialmente actualizado; los logs de fallo deben sobrevivir al rollback.
+- Reproducibilidad: versiones fijadas por uv, servicios por Docker Compose, semillas deterministas, configuración sin secretos y Git como registro de cambios.
+
+### Decisiones que requieren revisión antes de una aplicación empresarial
+
+1. Duplicados históricos: se tratarán como anomalías bajo el supuesto académico; no se conoce el identificador de partida real. Se conservan totales de líneas distintas consolidadas cuando son compatibles, y se registran los descartes.
+2. Precio de venta no equivale a costo. `SUBTOTAL/CANTIDAD` es precio; un costo cero requiere costo total válido, ganancia fiable o imputación documentada. Marcar estimaciones.
+3. Se adopta convención académica de importe posterior a IVA sin validar información fiscal; no presentar utilidad contable certificada.
+4. ABC por valor de venta neto positivo, umbrales 80/95% y desempate por clave; SKU que cruza umbral permanece en clase que completa. NR/baja: 18/6 meses, respectivamente, sin venta ni compra en cada ventana, con tratamiento separado de historial insuficiente. Son reglas propuestas para validar.
+5. Fotografías: la del 12 de octubre de 2026 es el corte inicial. La historia de departamento empieza en ese corte; no simular historia previa como real. Inventario sintético y eventos sintéticos llevan procedencia explícita.
+6. No publicar datos originales, nombres o cifras confidenciales sin autorización. Los fixtures sintéticos permiten ejecutar el repositorio público desde cero.
+7. Se reduce Gold de siete a cinco tablas por enfoque de dirección. Clientes y vendedores se conservan como IDs anónimos en Silver, no como dimensiones obligatorias.
+
+### Evidencia inicial
+
+Se verificó que ambas fuentes usan Hoja1 y encabezados en fila 6; el catálogo tiene Hoja2 auxiliar y 4,225 registros con clave, todos con divisa MN. La preparación, consolidación, anonimización, simulación y conciliación completas aún están pendientes. No se ha ejecutado Docker ni Kafka ni creado el esquema.
+
+## Formato de los siguientes registros
+
+Cada paso se documentará con: objetivo, archivos creados/modificados, explicación de responsabilidades, conceptos técnicos, instrucciones/comandos, cambios de diseño, prueba esencial (comando y resultado observado), errores y solución, commit Git y pendientes. No marcar pruebas como aprobadas hasta observar su resultado. Mantener la bitácora junto al RFC, y no sustituir pruebas reproducibles por explicaciones.
+
+## Registro 01 — Preparación de fuentes y repositorio (6 de diciembre de 2026)
+
+**Estado:** scripts y fixtures ejecutados y verificados en entorno de preparación; pendiente repetir en WSL del estudiante y realizar commit. PostgreSQL/Kafka todavía no se ejecutan.
+
+### Archivos
+
+- `pyproject.toml`, `uv.lock`, `.python-version`: uv gestiona el entorno. Python 3.12 recomendado, 3.13 también admitido. La preparación usa biblioteca estándar; las dependencias de infraestructura y dashboard se agregarán en pasos posteriores.
+- `scripts/prepare.py`: extrae valores de Hoja1 de los XLSX (ZIP/XML de OOXML), prepara catálogo maestro y estado de inventario, aplica reglas, genera aliases deterministas y eventos de ventas, simula seis sucursales y segundo corte, escribe CSV/JSONL y manifiesto.
+- `scripts/verify_sources.py`: comprueba los archivos ya escritos, sus huellas y las reglas esenciales sin depender de PostgreSQL.
+- `data/fixtures`: escenario público completamente sintético. `data/private` y `data/prepared`: escenarios privados ignorados por Git. `docs/data_contracts.md`: contratos de nombres, tipos y fechas para las siguientes etapas.
+- `README.md`, `.gitignore`: instrucciones iniciales y exclusiones. Directorios reservados para SQL, código y dashboard.
+
+### Decisiones y resultados medidos
+
+La fuente Excel no se modifica. La hoja auxiliar no se importa. Los conteos siguientes provienen de la ejecución sobre los dos Excel entregados, no de la base de datos futura.
+
+| Control | Resultado |
+|---|---:|
+| Filas de catálogo leídas | 4,225 |
+| Filas de catálogo descartadas por clave repetida | 5 |
+| Claves maestras únicas | 4,220 |
+| Partidas históricas leídas | 212,414 |
+| Conceptos contables explícitamente excluidos | 446 |
+| Partidas de clave no catalogada, apartadas | 16 |
+| Repeticiones exactas eliminadas | 1,340 |
+| Filas con cantidad fraccionaria, apartadas | 105 |
+| Filas adicionales consolidadas por folio/SKU | 1,548 |
+| Partidas históricas aceptadas | 208,959 |
+| Ventas sintéticas de seis sucursales | 9,933 |
+| Eventos únicos iniciales, escenario privado | 218,892 |
+| Inventario inicial y demo (cada corte) | 29,540 |
+| Fixture público: productos / inventario por corte / eventos iniciales | 24 / 168 / 1,348 |
+| Demo en ambos modos: mensajes / eventos nuevos | 15 / 14 |
+
+Conciliación de conteos de ventas: 212414 = 446 + 16 + 1340 + 105 + 1548 + 208959. Una fila consolidada no se pierde económicamente: sus cantidades y valores se suman a la partida que comparte folio/SKU y cabecera. La salida privada conserva un registro por incidencia con número de fila fuente y motivo. Los 105 registros fraccionarios se apartan por decisión académica; no se redondea una cantidad vendida manteniendo su importe como si nada hubiera cambiado. Los 32 stocks fraccionarios sí se redondean al entero más próximo (mitades hacia arriba), una aproximación explícita al estado operativo. De 178 fechas de última venta posteriores al corte acordado, 177 se reconstruyen desde F/N aceptadas hasta el corte y una queda desconocida; cinco fechas de última compra posteriores al corte quedan nulas. Dos fechas de última venta restantes son más antiguas que el historial de F/N aceptado: se registran, no se sobrescriben automáticamente. No se puede certificar que la existencia original corresponda realmente al corte: se acepta esa convención académica.
+
+Cuatro partidas reciben costo imputado a partir de referencia de SKU, y seis costos de inventario se estiman con la mediana global positiva del catálogo al no encontrar mediana histórica del SKU. Se marcan en `cost_estimated`; no son costos reales. Dinero se redondea a centavos con Decimal y se deriva ganancia de importe menos costo. La estimación usa el histórico disponible completo, no garantiza ausencia de información posterior; el objetivo es preparación académica, no backtest financiero. Los valores opcionales permanecen desconocidos cuando no hay información. Se conservan fechas de compra/venta antiguas cuando son válidas. Las seis sucursales sintéticas tienen ventas dispersas sobre 18 meses y todos los SKU en inventario; no se intenta replicar distribuciones exactas de ventas ni movimientos de compra. En el segundo corte se simula un cambio de departamento por sucursal, y la venta/devolución neta de dos unidades del SKU de demo; no se reconstruyen movimientos históricos del inventario.
+
+### Conceptos
+
+- Un CSV representa filas con columnas fijas; JSONL permite publicar cada línea como un evento JSON. XML del XLSX conserva los valores de texto (incluyendo claves numéricas representadas como texto) y números seriales de fechas. El lector está diseñado para estos dos exportes, no cualquier libro Excel; usa valores almacenados y no calcula fórmulas.
+- UUID5 determinista se deriva de folio anonimizado y SKU: reenvío del mismo evento tiene igual identidad, independientemente de offsets. El alias asignado a una fuente fija es reproducible; regenerar desde una fuente histórica modificada puede cambiar aliases, por lo que se debe congelar la entrega inicial y no tratar este script como CDC de nuevos Excel históricos.
+- Manifiesto SHA-256: identifica los bytes de una entrega, permite comprobar que los archivos no cambiaron tras su preparación. No reemplaza el checkpoint futuro en PostgreSQL.
+- La biblioteca `decimal` evita errores binarios de flotantes para dinero. La convención de signos se valida, pero `quantity` queda positiva en el contrato; Silver aplicará el signo negativo de DV.
+- Dos escenarios separados: el fixture público no contiene datos de la empresa; el preparado privado conserva claves, marcas e importes, aunque aliasen nombres/IDs. No subirlo a GitHub. El registro de depuración no sustituye a los logs de corridas de la plataforma.
+
+### Verificaciones ejecutadas
+
+`uv lock --offline` resolvió el proyecto sin dependencias externas en Python 3.13.5. `python scripts/prepare.py --mode fixture`, `python scripts/verify_sources.py --mode fixture`, `python scripts/prepare.py --mode private --catalog ... --sales ...` y `python scripts/verify_sources.py --mode private` terminaron con PASS. Se comprobaron hashes, llaves, siete sucursales, fotografías completas, fechas, cantidades enteras, signos de importe/costo, ecuación de utilidad y una reentrega idéntica. No se ha ejecutado una carga incremental real de Kafka ni creado Gold; estas pruebas solo certifican las fuentes de entrada.
+
+**Commit sugerido:** `feat: prepare reproducible source datasets and project skeleton` (pendiente de ejecución por el estudiante). Próximo paso: infraestructura Docker y DDL, tomando los contratos de entrada como base.

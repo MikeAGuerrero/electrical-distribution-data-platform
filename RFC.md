@@ -7,7 +7,7 @@
 
 ## 1. Encabezado y referencias (Links)
 
-- Repositorio Git/GitHub: por crear; enlace a incorporar al entregar.
+- Repositorio Git/GitHub: https://github.com/MikeAGuerrero/electrical-distribution-data-platform.
 - Este RFC integra la propuesta conceptual de la Tarea 5 y el diseño solicitado en la Tarea 6. No se prepararán entregas independientes ni un plan de cuatro semanas.
 - `Proyecto_Final_Criterios.pdf` (1 de diciembre de 2026), pp. 1–2: rúbrica vinculante para la entrega; flujo completo, tres esquemas, incrementalidad, idempotencia, transformaciones versionadas, pruebas, manejo de errores y registro de corridas.
 - `Tarea_5_Propuesta_Proyecto_Final.pdf`, pp. 1–2: problema, usuario, fuentes, preguntas y viabilidad.

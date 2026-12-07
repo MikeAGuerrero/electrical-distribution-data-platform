@@ -54,6 +54,45 @@ services:
     entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
     command: ["--bootstrap-server", "kafka:29092", "--create", "--if-not-exists", "--topic", "sales_events", "--partitions", "1", "--replication-factor", "1"]
     restart: 'no'
+  runner:
+    build: .
+    environment: &app_environment
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-warehouse_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-operations_warehouse}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DATA_MODE: ${DATA_MODE:-fixture}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./data/prepared:/app/data/prepared:ro
+      - app_logs:/app/logs
+    command: ["python", "scripts/run.py", "--batch", "initial"]
+    restart: 'no'
+  dashboard:
+    build: .
+    environment: *app_environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      runner:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    command: ["python", "-m", "streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5).read()"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 10s
+    restart: 'no'
 volumes:
+  app_logs:
   postgres_data:
   kafka_data:

@@ -88,9 +88,7 @@ def main(conn):
         def q(n):
             return query(conn,n,start_date=start,end_date=end,snapshot_date=cut,branch_id=branch,origin=origin,brand=brand,department=dept)
         if page==PAGES[0]: executive(q)
-        elif page==PAGES[1]: commercial(q)
-        elif page==PAGES[2]: inventory(q)
-        else: returns(q)
+        else: question_page(PAGES.index(page),q)
 
 def executive(q):
     monthly,branches,stock=q(1),q(2),q(4)
@@ -110,47 +108,74 @@ def executive(q):
     table(branches)
     st.caption(f'Partidas con costos estimados: {int(total(branches,"estimated_cost_lines")):,}.')
 
-def commercial(q):
-    rows,abc=q(3),q(8)
-    sales,profit,margin=sales_summary(rows)
-    indicators([('Ventas netas',money(sales)),('Utilidad bruta',money(profit)),('Margen bruto',percentage(margin))])
-    st.subheader('Productos y marcas (Q03)')
-    brands=group_totals(rows,['brand'],['net_sales','gross_profit'])
-    for r in brands: r['margin_pct']=pct(r['gross_profit'],r['net_sales'])
-    brands.sort(key=lambda r:r['net_sales'],reverse=True)
-    bars(brands[:15],'brand','net_sales'); table(brands)
-    st.write('Detalle por producto, agregado sobre las sucursales seleccionadas')
+def question_page(n,q):
+    rows=q(n)
+    st.caption(f'Pregunta de negocio Q{n:02d} · Consulta SQL versionada · Filtros activos en el panel lateral')
+    if n==1:
+        st.subheader('¿Cuánto vendemos y cómo evoluciona cada sucursal?')
+        sales,profit,margin=sales_summary(rows)
+        indicators([('Ventas netas',money(sales)),('Utilidad bruta',money(profit)),('Margen bruto',percentage(margin))])
+        if rows:
+            df=frame(rows)
+            st.line_chart(df,x='month',y='net_sales',color='branch_name')
+            st.line_chart(df,x='month',y='gross_profit',color='branch_name')
+        st.caption('Primera gráfica: ventas netas por mes y sucursal. Segunda: utilidad. El crecimiento compara solo meses consecutivos completos con base positiva.')
+    elif n==2:
+        st.subheader('¿Qué sucursales son más rentables?')
+        sales,profit,margin=sales_summary(rows)
+        indicators([('Ventas netas',money(sales)),('Utilidad bruta',money(profit)),('Margen bruto',percentage(margin))])
+        a,b=st.columns(2)
+        with a: bars(rows,'branch_name','gross_profit')
+        with b: bars([r for r in rows if r['margin_pct'] is not None],'branch_name','margin_pct')
+        st.caption('Compara utilidad absoluta y margen. El margen global es la razón de sumas, no el promedio de porcentajes.')
+    elif n==3:
+        st.subheader('¿Qué artículos y marcas aportan más ventas y utilidad?')
+        sales,profit,margin=sales_summary(rows)
+        indicators([('Ventas netas',money(sales)),('Utilidad bruta',money(profit)),('Margen bruto',percentage(margin))])
+        brands=group_totals(rows,['brand'],['net_sales','gross_profit'])
+        for r in brands: r['margin_pct']=pct(r['gross_profit'],r['net_sales'])
+        a,b=st.columns(2)
+        with a: bars(sorted(brands,key=lambda r:r['net_sales'],reverse=True)[:15],'brand','net_sales')
+        with b: bars(sorted(brands,key=lambda r:r['gross_profit'],reverse=True)[:15],'brand','gross_profit')
+        st.write('Detalle por marca'); table(brands)
+        st.write('Productos con mayor venta neta'); bars(rows[:15],'product_code','net_sales')
+        st.caption('Un producto con ventas elevadas no necesariamente aporta mayor utilidad. Revisar ambos rankings.')
+    elif n==4:
+        st.subheader('¿Dónde está invertido el capital?')
+        indicators([('Valor al corte',money(total(rows,'inventory_value'))),('SKU-sucursal',f'{int(total(rows,"products")):,}'),('Costos estimados',f'{int(total(rows,"estimated_cost_products")):,}')])
+        a,b=st.columns(2)
+        with a: bars(group_totals(rows,['branch_name'],['inventory_value']),'branch_name','inventory_value')
+        with b: bars(group_totals(rows,['department'],['inventory_value']),'department','inventory_value')
+        bars(sorted(group_totals(rows,['brand'],['inventory_value']),key=lambda r:r['inventory_value'],reverse=True)[:15],'brand','inventory_value')
+        st.caption('Existencia × último costo. Un solo corte; nunca sumar fotografías de días distintos.')
+    elif n==5:
+        st.subheader('¿Qué capital está en baja o nula rotación?')
+        low=[r for r in rows if r['rotation']=='BAJA']; dead=[r for r in rows if r['rotation']=='NULA']
+        indicators([('Baja rotación',money(total(low,'inventory_value'))),('Nula rotación',money(total(dead,'inventory_value'))),('SKU-sucursal en alerta',f'{len(low)+len(dead):,}')])
+        grouped=group_totals(rows,['rotation'],['inventory_value']); bars(grouped,'rotation','inventory_value'); table(grouped)
+        st.caption('Baja: sin venta ni compra reciente durante 6 meses. Nula: 18 meses. Fechas desconocidas quedan identificadas; las ventas observadas complementan la última venta.')
+        states=sorted({r['rotation'] for r in rows}); chosen=st.multiselect('Mostrar estados de rotación',states,default=states,key='rotation')
+        rows=[r for r in rows if r['rotation'] in chosen]
+    elif n==6:
+        st.subheader('¿Qué materiales STOCK tienen demanda y cero existencia?')
+        indicators([('Posibles faltantes',f'{len(rows):,}'),('Sucursales afectadas',str(len({r['branch_id'] for r in rows})))])
+        counts=group_totals([dict(r,products=1) for r in rows],['branch_name'],['products']); bars(counts,'branch_name','products')
+        st.caption('Demanda neta positiva en los 18 meses anteriores al corte. La gráfica cuenta combinaciones SKU-sucursal; no suma cantidades de unidades distintas ni representa backorders.')
+    elif n==7:
+        returns(lambda _: rows); return
+    elif n==8:
+        st.subheader('¿Qué artículos pertenecen a cada clase ABC?')
+        positive=[r for r in rows if r['abc_class'] in ('A','B','C')]
+        indicators([(f'Clase {k} · SKU-sucursal',f'{sum(r["abc_class"]==k for r in positive):,}') for k in ('A','B','C')])
+        if positive:
+            summary=frame(positive).groupby(['branch_name','abc_class'],as_index=False).agg(products=('product_code','size'),net_sales=('net_sales','sum'))
+            df=summary.rename(columns=LABELS)
+            st.bar_chart(df,x='Sucursal',y='Ventas netas',color='Clase ABC',stack=True)
+            st.bar_chart(df,x='Sucursal',y=LABELS['products'],color='Clase ABC',stack=True)
+            table(summary.to_dict('records'))
+        st.caption('ABC por sucursal sobre ventas netas positivas: 80%, 95%, resto. El artículo que cruza el umbral completa la clase; filtro de marca posterior al cálculo.')
+    st.subheader('Detalle de la consulta')
     table(rows)
-    st.subheader('Clasificación ABC (Q08)')
-    st.caption('Clasificación por sucursal y periodo sobre ventas netas positivas; el producto que cruza un umbral completa esa clase. El filtro de marca se aplica después de clasificar.')
-    if abc:
-        summary=frame(abc).groupby(['branch_name','abc_class'],as_index=False).agg(products=('product_code','size'),net_sales=('net_sales','sum'))
-        st.bar_chart(summary.rename(columns=LABELS),x='Sucursal',y=LABELS['products'],color='Clase ABC',stack=True)
-        table(summary.to_dict('records'))
-    table(abc)
-
-def inventory(q):
-    value,rotation,stockouts=q(4),q(5),q(6)
-    low=[r for r in rotation if r['rotation']=='BAJA']; dead=[r for r in rotation if r['rotation']=='NULA']
-    indicators([('Valor de inventario',money(total(value,'inventory_value'))),('Baja rotación',money(total(low,'inventory_value'))),('Nula rotación',money(total(dead,'inventory_value'))),('Posibles faltantes',f'{len(stockouts):,}')])
-    st.caption('Fotografía de un único día. Nunca se suman existencias de distintos cortes. Los conteos representan combinaciones SKU-sucursal.')
-    st.subheader('Capital por sucursal, marca y departamento (Q04)')
-    branches=group_totals(value,['branch_name'],['inventory_value']); departments=group_totals(value,['department'],['inventory_value']); brands=group_totals(value,['brand'],['inventory_value'])
-    a,b=st.columns(2)
-    with a: bars(branches,'branch_name','inventory_value')
-    with b: bars(departments,'department','inventory_value')
-    st.write('Marcas con mayor capital invertido'); bars(sorted(brands,key=lambda r:r['inventory_value'],reverse=True)[:15],'brand','inventory_value')
-    table(value)
-    st.caption(f'Registros con costos estimados: {int(total(value,"estimated_cost_products")):,}.')
-    st.subheader('Rotación y capital comprometido (Q05)')
-    st.caption('Baja: sin venta ni compra reciente durante 6 meses. Nula: 18 meses. Las fechas desconocidas se identifican sin inferir inactividad; ventas observadas pueden actualizar la referencia de última venta.')
-    grouped=group_totals(rotation,['rotation'],['inventory_value']); bars(grouped,'rotation','inventory_value'); table(grouped)
-    statuses=sorted({r['rotation'] for r in rotation}); selected=st.multiselect('Mostrar estados de rotación',statuses,default=statuses,key='rotation')
-    st.caption(f'Discrepancias de última venta: {sum(bool(r["recency_discrepancy"]) for r in rotation):,}.')
-    table([r for r in rotation if r['rotation'] in selected])
-    st.subheader('Materiales STOCK sin existencia con demanda histórica (Q06)')
-    st.caption('Demanda neta de los 18 meses anteriores al corte, incluyendo devoluciones. No equivale a un backorder; cantidades de distintas unidades no se suman.')
-    table(stockouts)
 
 def returns(q):
     rows=q(7); gross=total(rows,'gross_sales'); amount=total(rows,'return_amount'); impact=total(rows,'return_profit_impact')

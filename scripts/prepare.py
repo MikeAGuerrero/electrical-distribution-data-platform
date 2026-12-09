@@ -245,12 +245,17 @@ def validate(products,inv,sales,next_inv,demo):
     return {'products':len(products),'inventory_initial':len(inv),'sales_initial':len(sales),'inventory_demo':len(next_inv),'sales_demo_messages':len(demo),'sales_demo_unique':len({r['event_id'] for r in demo}),'sales_by_origin':dict(Counter(r['data_origin'] for r in sales)),'inventory_by_branch':dict(Counter(r['branch_id'] for r in inv)),'sales_by_branch':dict(Counter(r['branch_id'] for r in sales))}
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--mode',choices=['fixture','private'],default='fixture'); p.add_argument('--catalog',type=Path,default=ROOT/'data/private/CATALOGO HERMOSILLO pruebas.xlsx'); p.add_argument('--sales',type=Path,default=ROOT/'data/private/REPORTE VENTAS HERMOSILLO pruebas.xlsx'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--mode',choices=['fixture','private'],default='fixture'); p.add_argument('--catalog',type=Path,default=ROOT/'data/private/CATALOGO HERMOSILLO pruebas.xlsx'); p.add_argument('--sales',type=Path,default=ROOT/'data/private/REPORTE VENTAS HERMOSILLO pruebas.xlsx'); p.add_argument('--profile',type=Path,default=ROOT/'config/simulation.json'); a=p.parse_args()
     public=a.mode=='fixture'; out=ROOT/'data'/('fixtures' if public else 'prepared'); out.mkdir(parents=True,exist_ok=True)
-    products,inventory,sales,audit,issues=fixture() if public else make_private(a.catalog,a.sales)
-    inv,initial,next_inv,demo=simulate(products,inventory,sales,public); stats=validate(products,inv,initial,next_inv,demo)
+    if public:
+        from simulation_profile import load_profile,generate
+        profile=load_profile(a.profile); products,inv,initial,next_inv,demo=generate(profile); audit={}; issues=[]
+    else:
+        products,inventory,sales,audit,issues=make_private(a.catalog,a.sales)
+        inv,initial,next_inv,demo=simulate(products,inventory,sales,False); profile=None
+    stats=validate(products,inv,initial,next_inv,demo)
     write_csv(out/'products.csv',PF,products); write_csv(out/'branches.csv',['branch_id','branch_name'],[dict(branch_id=k,branch_name=v) for k,v in BRANCHES.items()]); write_csv(out/'inventory_initial.csv',IF,inv); write_csv(out/'inventory_demo.csv',IF,next_inv); write_jsonl(out/'sales_initial.jsonl',initial); write_jsonl(out/'sales_demo.jsonl',demo)
     if not public: write_jsonl(out/'preparation_issues.jsonl',issues)
     hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ('products.csv','branches.csv','inventory_initial.csv','inventory_demo.csv','sales_initial.jsonl','sales_demo.jsonl')}
-    report=dict(mode=a.mode,seed=SEED,initial_cut=str(CUT),demo_cut=str(NEXT),audit=audit,validation=stats,sha256=hashes); (out/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); print(json.dumps(report,ensure_ascii=False,indent=2)); print('PASS: source preparation and essential checks')
+    report=dict(mode=a.mode,seed=profile['seed'] if public else SEED,simulation_profile=profile,initial_cut=str(CUT),demo_cut=str(NEXT),audit=audit,validation=stats,sha256=hashes); (out/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); print(json.dumps(report,ensure_ascii=False,indent=2)); print('PASS: source preparation and essential checks')
 if __name__=='__main__': main()

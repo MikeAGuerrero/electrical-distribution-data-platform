@@ -2,7 +2,7 @@
 from decimal import Decimal
 from collections import defaultdict
 
-PAGES = ('Resumen ejecutivo', 'Ventas y rentabilidad', 'Inventarios', 'Devoluciones')
+PAGES = ('Resumen ejecutivo', 'Q01 · Evolución de ventas', 'Q02 · Rentabilidad por sucursal', 'Q03 · Productos y marcas', 'Q04 · Valor de inventario', 'Q05 · Rotación de inventario', 'Q06 · Posibles faltantes', 'Q07 · Devoluciones', 'Q08 · Clasificación ABC')
 ORIGINS = {'Todas': None, 'Histórica preparada': 'historical_prepared', 'Sintética': 'synthetic'}
 
 def total(rows, field):

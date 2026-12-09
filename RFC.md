@@ -324,3 +324,8 @@ Este apartado y la columna Obtenido de §10 describen el estado final y prevalec
 Los resultados monetarios se extraen de `logs/evidencia_<modo>_initial.md`, no se versionan cuando son privados. Las seis sucursales sintéticas no representan desempeño comercial real; Hermosillo histórico preparado tampoco es un informe contable oficial. La exposición debe identificar procedencia y autorización de uso. No hay garantía de exactly-once entre sistemas, alta disponibilidad ni reconstrucción histórica fuera de las fotografías. La fecha de corte de simulación no es la fecha de ejecución.
 
 <!-- step6-final-end -->
+
+## Revisión de presentación — 8 dic 2026
+
+Se conserva el diseño de 14 tablas, 8 consultas SQL, 12 pruebas y el escenario private. El fixture actualizado tiene 72 productos, 504 filas por fotografía, 3,457 eventos iniciales; demo: 15 mensajes, 14 ventas nuevas, 7 cambios de departamento. El nuevo dashboard presenta un resumen más 8 páginas Q01–Q08. El perfil reproducible está en `config/simulation.json`; no regenerar sobre volúmenes fixture anteriores. La configuración del transporte Kafka expone tamaño de lote y linger. Las cifras fixture y número de páginas de secciones históricas anteriores quedan sustituidas por estos valores. Revisar [documentación y demostración](docs/MEJORAS_PRESENTACION.md) y [esquema completo](docs/esquema_postgresql.svg). Resultados de integración de esta revisión pendientes de ejecución en WSL; certificaciones previas corresponden a la versión anterior.
+

@@ -1,0 +1,15 @@
+{
+  "seed": 20261208,
+  "product_count": 72,
+  "monthly_activity_probability": 0.42,
+  "branch_activity_multiplier": {"1": 1.05, "2": 0.75, "3": 1.35, "4": 0.60, "5": 0.50, "6": 1.10, "7": 1.40},
+  "seasonality_jan_dec": [0.82, 0.87, 1.03, 0.95, 1.05, 1.12, 1.18, 1.15, 1.03, 1.08, 1.20, 0.78],
+  "demand_tiers": {"high": 1.65, "medium": 1.0, "low": 0.38},
+  "quantity_range": [1, 12],
+  "unit_cost_range_mxn": [20, 1800],
+  "markup_range": [0.08, 0.48],
+  "return_probability": 0.045,
+  "invoice_probability": 0.76,
+  "credit_probability": 0.32,
+  "stock_range": [4, 85]
+}

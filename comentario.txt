@@ -1,0 +1,12 @@
+# Comentarios para la Presentación
+- Necesito una imagen del esquema completo de la Base de Datos relacional en PostgreSQL.
+- Es necesario agregar ejemplos reales de entradas en JSON que toma el Producer, esos ejemplos llevados a su imagen en Bronze, Silver y Gold, para la explicación.
+- Necesito una diapositiva con únicamente las Preguntas del Negocio prioritarias que respondimos , al final de la parte de Presentación ejecutiva
+- Debido a que el RFC se realizó a la par del proyecto, me gustaría que se enfocara, además del Panorama General, Objetivos específicos, el modelo dimensional y que ocurre si algo falla en una parte del proyecto, quiero que se explique por qué se tomaron esas tecnologías y estrategias, y porque no se tomaron otras, ya que no podemos decir "¿Qué cambio?" ya que realmente no tuvimos esa etapa de planteamiento y luego realización.
+- Para la Demostración en vivo, vamos a hacer la simulación en una carpeta nueva fuera del proyecto, que clone el repositorio desde GitHub y explicando cada paso e instrucción.
+- Será necesario mejorar la visualización del Dashboard, quiero que cada consulta que responda una pregunta de negocio tenga su propia sección, con sus gráficas y explicaciones. También, hay que mejorar los datos sintéticos simulados, vamos a parametrizar mejor el Kafka
+
+# Preguntas del profesor
+
+- ¿Cómo simularon los datos en Kafka? ¿Ustedes lo parametrizaron?
+- ¿Cuántas tablas de hechos hay y cómo están conformadas?

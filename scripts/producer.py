@@ -1,5 +1,6 @@
 """Publish immutable JSONL deliveries, checkpointing acknowledged batches."""
 import json
+import os
 from confluent_kafka import Producer
 from ingestion_common import TOPIC, broker, checkpoint, save_checkpoint, require_hash
 
@@ -17,14 +18,18 @@ def publish(conn,path,digest,expected,stats):
     if pos > expected:
         raise ValueError('Producer checkpoint exceeds delivery size')
     require_hash(path,digest)
+    batch_size = int(os.getenv('KAFKA_PUBLISH_BATCH_SIZE','5000'))
+    linger_ms = int(os.getenv('KAFKA_LINGER_MS','10'))
+    if not 1 <= batch_size <= 50000 or not 0 <= linger_ms <= 1000:
+        raise ValueError('Invalid Kafka producer batch size or linger')
     producer = Producer({'bootstrap.servers':broker(), 'enable.idempotence':True,
-        'acks':'all','message.timeout.ms':60000,'linger.ms':10,
+        'acks':'all','message.timeout.ms':60000,'linger.ms':linger_ms,
         'compression.type':'lz4','client.id':'operations-producer'})
     with path.open('rb') as f:
         f.seek(meta.get('byte_position',0))
         while pos < expected:
             batch = []
-            for _ in range(min(5000,expected-pos)):
+            for _ in range(min(batch_size,expected-pos)):
                 line = f.readline()
                 if not line:
                     raise ValueError('JSONL shorter than manifest')

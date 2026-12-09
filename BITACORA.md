@@ -203,3 +203,8 @@ Estado del clon: PASS en clon de origin, commit `a93820639d77e6645bba820c44f9eae
 
 La guía de estudio y el guion de exposición explican el sistema sin exigir memorizar código. El paquete no cambia reglas de negocio ni servicios; añade comprobaciones y documentación. La revisión de confidencialidad y autorización de exhibición siguen a cargo del autor.
 <!-- step6-final-end -->
+
+## Revisión de presentación — 8 dic 2026
+
+Se conserva el diseño de 14 tablas, 8 consultas SQL, 12 pruebas y el escenario private. El fixture actualizado tiene 72 productos, 504 filas por fotografía, 3,457 eventos iniciales; demo: 15 mensajes, 14 ventas nuevas, 7 cambios de departamento. El nuevo dashboard presenta un resumen más 8 páginas Q01–Q08. El perfil reproducible está en `config/simulation.json`; no regenerar sobre volúmenes fixture anteriores. La configuración del transporte Kafka expone tamaño de lote y linger. Las cifras fixture y número de páginas de secciones históricas anteriores quedan sustituidas por estos valores. Revisar [documentación y demostración](docs/MEJORAS_PRESENTACION.md) y [esquema completo](docs/esquema_postgresql.svg). Resultados de integración de esta revisión pendientes de ejecución en WSL; certificaciones previas corresponden a la versión anterior.
+

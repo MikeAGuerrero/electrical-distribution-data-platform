@@ -1,44 +1,96 @@
 {
   "mode": "fixture",
-  "seed": 20261206,
+  "seed": 20261208,
+  "simulation_profile": {
+    "seed": 20261208,
+    "product_count": 72,
+    "monthly_activity_probability": 0.42,
+    "branch_activity_multiplier": {
+      "1": 1.05,
+      "2": 0.75,
+      "3": 1.35,
+      "4": 0.6,
+      "5": 0.5,
+      "6": 1.1,
+      "7": 1.4
+    },
+    "seasonality_jan_dec": [
+      0.82,
+      0.87,
+      1.03,
+      0.95,
+      1.05,
+      1.12,
+      1.18,
+      1.15,
+      1.03,
+      1.08,
+      1.2,
+      0.78
+    ],
+    "demand_tiers": {
+      "high": 1.65,
+      "medium": 1.0,
+      "low": 0.38
+    },
+    "quantity_range": [
+      1,
+      12
+    ],
+    "unit_cost_range_mxn": [
+      20,
+      1800
+    ],
+    "markup_range": [
+      0.08,
+      0.48
+    ],
+    "return_probability": 0.045,
+    "invoice_probability": 0.76,
+    "credit_probability": 0.32,
+    "stock_range": [
+      4,
+      85
+    ]
+  },
   "initial_cut": "2026-10-12",
   "demo_cut": "2026-10-13",
   "audit": {},
   "validation": {
-    "products": 24,
-    "inventory_initial": 168,
-    "sales_initial": 1348,
-    "inventory_demo": 168,
+    "products": 72,
+    "inventory_initial": 504,
+    "sales_initial": 3457,
+    "inventory_demo": 504,
     "sales_demo_messages": 15,
     "sales_demo_unique": 14,
     "sales_by_origin": {
-      "synthetic": 1348
+      "synthetic": 3457
     },
     "inventory_by_branch": {
-      "1": 24,
-      "2": 24,
-      "3": 24,
-      "4": 24,
-      "5": 24,
-      "6": 24,
-      "7": 24
+      "1": 72,
+      "2": 72,
+      "3": 72,
+      "4": 72,
+      "5": 72,
+      "6": 72,
+      "7": 72
     },
     "sales_by_branch": {
-      "1": 174,
-      "2": 202,
-      "3": 185,
-      "4": 193,
-      "5": 191,
-      "6": 205,
-      "7": 198
+      "1": 535,
+      "2": 380,
+      "3": 689,
+      "4": 342,
+      "6": 556,
+      "7": 706,
+      "5": 249
     }
   },
   "sha256": {
-    "products.csv": "6f79cd805d151ac7b6ba6abbae8be09cebc1fc27f694873d384dfd2c79fe2982",
+    "products.csv": "8ed6ec218c33de78486c63f88dba51813eda51ac13498f0286daab5060f8d7c6",
     "branches.csv": "ee26689081e839af69a3470f89096155e029ec3f41e00c2b081cac8f5ef941ee",
-    "inventory_initial.csv": "ae81e07f2ee4829c947a53049f3b5748c67979e81a34c0fa4109c44ebd26a050",
-    "inventory_demo.csv": "5c29e49658d543b8e5fbae542d1947a58edbdbeffdb536bc1a73272bcd2cb3cb",
-    "sales_initial.jsonl": "54709e0aacd2bd5f9faf4cda518d11dc56a3cdb5d438da0f5bf7cf40a772c867",
-    "sales_demo.jsonl": "f556677fbdd6f478a066051a4cc2b011fa8299c4fcc5f61cbcf8a1e400d39912"
+    "inventory_initial.csv": "36bc61cdaef90eccb0d2f67d2865cddd451aad974ad5e273f93bc1541de21677",
+    "inventory_demo.csv": "fbb7ea3065c4efa401006db086fd637d017304a7d816e570ec0990d4f612fe8d",
+    "sales_initial.jsonl": "473c0fbc810fe43b72c6c1caf1190d89da40a4579b0d02387bbf37a175c628ad",
+    "sales_demo.jsonl": "d316a598fc58a571d7720c891c26ca1fb2798a110f3e36122598e24864237522"
   }
 }

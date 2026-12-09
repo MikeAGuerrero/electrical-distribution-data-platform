@@ -37,6 +37,6 @@ def main():
     with connect() as conn:
         expected=conn.execute('SELECT coalesce(sum(net_sales_amount),0) FROM gold.fct_sales WHERE branch_id=7').fetchone()[0]
     assert {m.label:m.value for m in at.metric}['Ventas netas']==money(expected)
-    print(f'PASS: dashboard four pages, headline reconciliation and branch filter | mode={mode}')
+    print(f'PASS: dashboard summary and eight business pages, headline reconciliation and branch filter | mode={mode}')
 
 if __name__=='__main__': main()

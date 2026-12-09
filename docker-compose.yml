@@ -64,6 +64,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-operations_warehouse}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       DATA_MODE: ${DATA_MODE:-fixture}
+      KAFKA_PUBLISH_BATCH_SIZE: ${KAFKA_PUBLISH_BATCH_SIZE:-5000}
+      KAFKA_LINGER_MS: ${KAFKA_LINGER_MS:-10}
     depends_on:
       postgres:
         condition: service_healthy
